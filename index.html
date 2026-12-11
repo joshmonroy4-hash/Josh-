@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StudyPlan Alarm — Daily Lesson Scheduler</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StudyPlan" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#172033', 950: '#0b1120' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    @keyframes ringPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.08) rotate(-12deg); }
+      40% { transform: scale(1.08) rotate(12deg); }
+      60% { transform: scale(1.08) rotate(-8deg); }
+      80% { transform: scale(1.08) rotate(8deg); }
+    }
+    .animate-ring { animation: ringPulse 0.9s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-28 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <img src="./icon-192.png" alt="StudyPlan" class="w-9 h-9 rounded-xl shadow-md shadow-indigo-500/20" />
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">StudyPlan Alarm</h1>
+          <p class="text-[11px] text-slate-400" id="headerDate">Daily Lesson Schedule</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="testAlarmBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold transition" title="Test Alarm Sound & Notifications">
+          <span>🔔</span><span class="hidden sm:inline">Test Alarm</span>
+        </button>
+        <div id="streakBadge" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-300 text-xs font-semibold" title="Daily Study Streak">
+          <span>🔥</span><span id="streakCount">0</span>d
+        </div>
+        <button id="installBtn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition">
+          <span>📲</span><span>Install</span>
+        </button>
+        <button id="helpBtn" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium transition" title="Chrome Install Guide">
+          ?
+        </button>
+      </div>
+    </div>
+
+    <!-- Day Selector Pills -->
+    <div class="max-w-3xl mx-auto px-4 pb-3">
+      <div id="dayTabs" class="grid grid-cols-7 gap-1.5"></div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Live Real-Time Clock & Next Lesson Alarm Banner -->
+    <section class="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-900 border border-indigo-500/30 rounded-2xl p-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-indigo-300">Current Time</span>
+          </div>
+          <div id="liveClock" class="font-mono text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">--:--:--</div>
+        </div>
+
+        <div class="text-left sm:text-right">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-300">Next Lesson Alarm</div>
+          <div id="nextLessonName" class="text-sm font-bold text-white truncate max-w-[230px]">No upcoming alarm today</div>
+          <div id="nextLessonCountdown" class="font-mono text-xs text-indigo-300 mt-0.5">—</div>
+        </div>
+      </div>
+
+      <!-- Audio & Notification Permission Bar -->
+      <div id="audioStatusBar" class="mt-3 pt-2.5 border-t border-indigo-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="audioStatusText" class="text-slate-300">Tap <strong>Enable Alarm Sound</strong> so alarms ring loudly on time.</span>
+        <div class="flex items-center gap-2">
+          <select id="ringtoneSelect" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 text-xs focus:outline-none">
+            <option value="chime">Melody Chime</option>
+            <option value="digital">Digital Beep</option>
+            <option value="zen">Soft Zen Bell</option>
+          </select>
+          <button id="enableAudioBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+            Enable Alarm Sound
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daily Progress Card -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 id="selectedDayTitle" class="text-sm font-semibold text-white">Monday's Lessons</h2>
+          <p id="progressSummary" class="text-xs text-slate-400">0 of 0 lessons completed</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copyWeekdaysBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition" title="Copy today's lessons to Mon–Fri">
+            Copy Mon–Fri
+          </button>
+          <span id="progressPercent" class="text-sm font-bold text-indigo-400">0%</span>
+        </div>
+      </div>
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Focus Timer Bar -->
+    <section id="timerCard" class="hidden bg-gradient-to-r from-indigo-950 to-slate-900 border border-indigo-500/40 rounded-2xl p-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-indigo-300">Active Lesson Session</span>
+          <h3 id="timerLessonTitle" class="text-sm font-bold text-white truncate max-w-[220px]">Mathematics</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="timerDisplay" class="font-mono text-2xl font-bold text-white px-3 py-1 rounded-xl bg-slate-950/70 border border-indigo-500/30">25:00</div>
+          <button id="timerToggleBtn" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Pause</button>
+          <button id="timerDoneBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Complete</button>
+          <button id="timerCloseBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">✕</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 mt-3 pt-2.5 border-t border-indigo-500/20 text-xs">
+        <span class="text-slate-400">Preset:</span>
+        <button data-mins="25" class="preset-btn px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/30">25m Pomodoro</button>
+        <button data-mins="50" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">50m Deep Study</button>
+        <button data-mins="5" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">5m Break</button>
+      </div>
+    </section>
+
+    <!-- Lessons List -->
+    <section class="space-y-2.5" id="lessonsList"></section>
+  </main>
+
+  <!-- Floating Add Lesson Button -->
+  <button id="openAddModalBtn" class="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold text-sm shadow-xl shadow-indigo-600/30 transition">
+    <span class="text-lg leading-none">+</span>
+    <span>Add Lesson & Alarm</span>
+  </button>
+
+  <!-- FULL-SCREEN RINGING ALARM MODAL -->
+  <div id="alarmRingingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/95 backdrop-blur-md p-5">
+    <div class="bg-gradient-to-b from-indigo-950 to-slate-900 border-2 border-amber-400/70 max-w-sm w-full rounded-3xl p-6 text-center space-y-5 shadow-2xl shadow-amber-500/20">
+      <div class="w-20 h-20 mx-auto rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-4xl animate-ring">
+        ⏰
+      </div>
+      <div>
+        <span id="ringingBadge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
+          Lesson Time Now!
+        </span>
+        <h2 id="ringingLessonTitle" class="text-xl font-bold text-white">Mathematics</h2>
+        <p id="ringingLessonMeta" class="text-xs text-slate-300 mt-1">09:00 AM • 45 mins</p>
+        <p id="ringingLessonNotes" class="text-xs text-indigo-200 mt-2 italic"></p>
+      </div>
+      <div class="space-y-2.5 pt-2">
+        <button id="alarmStartLessonBtn" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition">
+          ▶ Start Lesson & Timer Now
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="alarmSnoozeBtn" class="py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-xs transition">
+            Snooze 5 mins
+          </button>
+          <button id="alarmDismissBtn" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
+            Dismiss Alarm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Lesson Modal -->
+  <div id="lessonModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-white">Schedule Daily Lesson</h3>
+        <button id="closeModalBtn" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form id="lessonForm" class="space-y-3.5">
+        <input type="hidden" id="lessonId" />
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Lesson / Topic Title</label>
+          <input id="lessonTitle" type="text" required placeholder="e.g., Calculus Limits & Continuity" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Subject</label>
+            <select id="lessonSubject" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="Mathematics">Mathematics</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Computer Science">Computer Science</option>
+              <option value="Biology">Biology</option>
+              <option value="Languages">Languages</option>
+              <option value="History">History</option>
+              <option value="Revision">Revision</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Lesson Alarm Time</label>
+            <input id="lessonTime" type="time" value="09:00" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Duration (mins)</label>
+            <input id="lessonDuration" type="number" min="5" max="300" step="5" value="45" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="flex flex-col justify-center gap-1.5 pt-2">
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-amber-300 font-medium">
+              <input id="lessonAlarmEnabled" type="checkbox" checked class="w-4 h-4 rounded accent-amber-500" />
+              <span>🔔 Ring alarm at start</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+              <input id="lessonPreAlert" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+              <span>5-min early heads-up</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="repeatDailyWrap">
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+            <input id="repeatDaily" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
+            <span>Repeat this lesson across all 7 days</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Study Notes / Goals (optional)</label>
+          <textarea id="lessonNotes" rows="2" placeholder="Chapter 4 exercises, flashcards, practice problems..." class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition">
+          Save Lesson & Alarm
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Install Guide Modal -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 max-w-md w-full rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Install StudyPlan Alarm in Chrome</h3>
+        <button id="closeHelpBtn" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <ol class="space-y-2.5 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+        <li>Open your GitHub Pages URL in <strong>Google Chrome</strong> on your phone.</li>
+        <li>Tap the <strong>three-dot menu (⋮)</strong> in the top-right corner of Chrome.</li>
+        <li>Tap <strong>Add to Home screen</strong> and choose <strong>Install</strong>.</li>
+        <li>Open <strong>StudyPlan</strong> from your home screen and tap <strong>Enable Alarm Sound</strong> so your lesson alarms ring on time.</li>
+      </ol>
+      <button id="closeHelpBtn2" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Got it</button>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+      installBtn.classList.add('flex');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const FULL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const SUBJECT_COLORS = {
+      'Mathematics': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+      'Physics': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      'Chemistry': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      'Computer Science': 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      'Biology': 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+      'Languages': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      'History': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      'Revision': 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30'
+    };
+
+    const STORAGE_KEY = 'studyplan_alarm_pwa_v2';
+    const STREAK_KEY = 'studyplan_alarm_streak_v2';
+    const RINGTONE_KEY = 'studyplan_alarm_tone_v2';
+
+    function getTodayDayIndex() {
+      const d = new Date().getDay();
+      return d === 0 ? 6 : d - 1;
+    }
+
+    function getDefaultNextMinuteTime() {
+      const d = new Date(Date.now() + 2 * 60000);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    let selectedDay = getTodayDayIndex();
+    let schedule = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (!schedule) {
+      const todayIdx = getTodayDayIndex();
+      schedule = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+      schedule[todayIdx] = [
+        {
+          id: 'sample-1',
+          title: 'Current Time Study Session',
+          subject: 'Mathematics',
+          time: getDefaultNextMinuteTime(),
+          duration: 45,
+          notes: 'Auto-scheduled 2 minutes from now — tap Test Alarm or wait to hear it ring!',
+          alarm: true,
+          preAlert: false,
+          done: false
+        },
+        {
+          id: 'sample-2',
+          title: 'Evening Physics Revision',
+          subject: 'Physics',
+          time: '20:00',
+          duration: 50,
+          notes: 'Review key formulas & solved problems',
+          alarm: true,
+          preAlert: true,
+          done: false
+        }
+      ];
+    }
+
+    const ringtoneSelect = document.getElementById('ringtoneSelect');
+    ringtoneSelect.value = localStorage.getItem(RINGTONE_KEY) || 'chime';
+    ringtoneSelect.addEventListener('change', () => {
+      localStorage.setItem(RINGTONE_KEY, ringtoneSelect.value);
+    });
+
+    // Audio & Alarm Engine
+    let audioCtx = null;
+    let alarmRingInterval = null;
+    let currentlyRingingLesson = null;
+    const triggeredKeys = new Set();
+    let snoozedAlarms = []; // { timeHHMM, lesson, dayIdx }
+
+    function unlockAudioAndNotifications() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        // Play silent tiny buffer to unlock iOS/Android Chrome audio
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0.001;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      } catch (_) {}
+
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+
+      document.getElementById('audioStatusText').innerHTML =
+        '<span class="text-emerald-400 font-semibold">✓ Alarm audio armed & ready</span>';
+      document.getElementById('enableAudioBtn').textContent = 'Armed';
+      document.getElementById('enableAudioBtn').classList.replace('bg-emerald-600', 'bg-slate-800');
+    }
+
+    document.getElementById('enableAudioBtn').addEventListener('click', unlockAudioAndNotifications);
+    document.body.addEventListener('touchstart', () => {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }, { passive: true });
+
+    function playAlarmBurst() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const tone = ringtoneSelect.value;
+        const now = audioCtx.currentTime;
+        const notes = tone === 'digital'
+          ? [880, 880, 880, 1174.66]
+          : tone === 'zen'
+          ? [523.25, 659.25, 783.99]
+          : [587.33, 739.99, 880, 1174.66]; // D major uplifting chime
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = tone === 'digital' ? 'square' : 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.35);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.36);
+        });
+      } catch (_) {}
+
+      if (navigator.vibrate) {
+        navigator.vibrate([300, 150, 300, 150, 400]);
+      }
+    }
+
+    function triggerAlarmModal(lesson, isPreAlert = false) {
+      currentlyRingingLesson = lesson;
+      document.getElementById('ringingBadge').textContent = isPreAlert
+        ? 'Starting in 5 Minutes!'
+        : 'Lesson Time Now!';
+      document.getElementById('ringingLessonTitle').textContent = lesson.title;
+      document.getElementById('ringingLessonMeta').textContent =
+        `${formatTime12(lesson.time)} • ${lesson.subject} (${lesson.duration} mins)`;
+      document.getElementById('ringingLessonNotes').textContent = lesson.notes || '';
+
+      const modal = document.getElementById('alarmRingingModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      playAlarmBurst();
+      clearInterval(alarmRingInterval);
+      alarmRingInterval = setInterval(playAlarmBurst, 2200);
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const title = isPreAlert ? `Upcoming Lesson: ${lesson.title}` : `⏰ Lesson Alarm: ${lesson.title}`;
+        const body = `${formatTime12(lesson.time)} • ${lesson.subject} (${lesson.duration} mins)`;
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.ready.then(reg => {
+            reg.showNotification(title, {
+              body,
+              icon: './icon-192.png',
+              badge: './icon-192.png',
+              vibrate: [300, 150, 300],
+              tag: 'studyplan-lesson-alarm'
+            });
+          }).catch(() => {});
+        } else {
+          new Notification(title, { body, icon: './icon-192.png' });
+        }
+      }
+    }
+
+    function stopAlarmModal() {
+      clearInterval(alarmRingInterval);
+      alarmRingInterval = null;
+      if (navigator.vibrate) navigator.vibrate(0);
+      const modal = document.getElementById('alarmRingingModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('testAlarmBtn').addEventListener('click', () => {
+      unlockAudioAndNotifications();
+      triggerAlarmModal({
+        id: 'test',
+        title: 'Test Lesson Alarm',
+        subject: 'StudyPlan',
+        time: `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
+        duration: 25,
+        notes: 'Your alarm sound & notifications are working properly!'
+      }, false);
+    });
+
+    document.getElementById('alarmStartLessonBtn').addEventListener('click', () => {
+      stopAlarmModal();
+      if (currentlyRingingLesson && currentlyRingingLesson.id !== 'test') {
+        startFocusTimer(currentlyRingingLesson.id, currentlyRingingLesson);
+      }
+    });
+
+    document.getElementById('alarmSnoozeBtn').addEventListener('click', () => {
+      stopAlarmModal();
+      if (currentlyRingingLesson) {
+        const snoozeDate = new Date(Date.now() + 5 * 60000);
+        const hhmm = `${String(snoozeDate.getHours()).padStart(2, '0')}:${String(snoozeDate.getMinutes()).padStart(2, '0')}`;
+        snoozedAlarms.push({ timeHHMM: hhmm, lesson: currentlyRingingLesson });
+      }
+    });
+
+    document.getElementById('alarmDismissBtn').addEventListener('click', stopAlarmModal);
+
+    // Real-time 1-second ticker for clock, countdown & alarm checks
+    function tickClockAndAlarms() {
+      const now = new Date();
+      document.getElementById('liveClock').textContent = now.toLocaleTimeString('en-US', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+
+      const todayIdx = getTodayDayIndex();
+      const todayKey = now.toISOString().slice(0, 10);
+      const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+      const todaysLessons = (schedule[todayIdx] || []).filter(l => l.alarm !== false && !l.done);
+
+      // Check exact start alarms and 5-min pre-alerts
+      for (const lesson of todaysLessons) {
+        const startKey = `${todayKey}-${lesson.id}-start-${lesson.time}`;
+        if (lesson.time === nowHHMM && now.getSeconds() <= 2 && !triggeredKeys.has(startKey)) {
+          triggeredKeys.add(startKey);
+          triggerAlarmModal(lesson, false);
+        }
+
+        if (lesson.preAlert) {
+          const [lh, lm] = lesson.time.split(':').map(Number);
+          const preMinsTotal = lh * 60 + lm - 5;
+          if (preMinsTotal >= 0) {
+            const preHHMM = `${String(Math.floor(preMinsTotal / 60)).padStart(2, '0')}:${String(preMinsTotal % 60).padStart(2, '0')}`;
+            const preKey = `${todayKey}-${lesson.id}-pre-${preHHMM}`;
+            if (preHHMM === nowHHMM && now.getSeconds() <= 2 && !triggeredKeys.has(preKey)) {
+              triggeredKeys.add(preKey);
+              triggerAlarmModal(lesson, true);
+            }
+          }
+        }
+      }
+
+      // Check snoozed alarms
+      snoozedAlarms = snoozedAlarms.filter(item => {
+        if (item.timeHHMM === nowHHMM && now.getSeconds() <= 2) {
+          triggerAlarmModal(item.lesson, false);
+          return false;
+        }
+        return true;
+      });
+
+      // Find next upcoming lesson today
+      let nextLesson = null;
+      let minDiff = Infinity;
+      for (const lesson of todaysLessons) {
+        const [lh, lm] = lesson.time.split(':').map(Number);
+        const lessonSecs = lh * 3600 + lm * 60;
+        const diff = lessonSecs - nowSecs;
+        if (diff >= 0 && diff < minDiff) {
+          minDiff = diff;
+          nextLesson = lesson;
+        }
+      }
+
+      const nextNameEl = document.getElementById('nextLessonName');
+      const nextCountEl = document.getElementById('nextLessonCountdown');
+      if (nextLesson) {
+        const hrs = Math.floor(minDiff / 3600);
+        const mins = Math.floor((minDiff % 3600) / 60);
+        const secs = minDiff % 60;
+        nextNameEl.textContent = `${nextLesson.title} (${formatTime12(nextLesson.time)})`;
+        nextCountEl.textContent = `Starts in ${hrs > 0 ? hrs + 'h ' : ''}${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+      } else {
+        nextNameEl.textContent = 'No upcoming alarm today';
+        nextCountEl.textContent = 'Tap "+ Add Lesson & Alarm" to set one';
+      }
+    }
+
+    setInterval(tickClockAndAlarms, 1000);
+
+    function saveSchedule() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+      updateStreak();
+      render();
+      tickClockAndAlarms();
+    }
+
+    function updateStreak() {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const streakData = JSON.parse(localStorage.getItem(STREAK_KEY) || '{"count":0,"lastDate":""}');
+      const anyDoneToday = (schedule[getTodayDayIndex()] || []).some(l => l.done);
+      if (anyDoneToday && streakData.lastDate !== todayKey) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        streakData.count = streakData.lastDate === yesterday ? streakData.count + 1 : 1;
+        streakData.lastDate = todayKey;
+        localStorage.setItem(STREAK_KEY, JSON.stringify(streakData));
+      }
+      document.getElementById('streakCount').textContent = streakData.count || 0;
+    }
+
+    function formatTime12(time24) {
+      const [hStr, m] = time24.split(':');
+      let h = parseInt(hStr, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${m} ${ampm}`;
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('dayTabs');
+      const todayIdx = getTodayDayIndex();
+      container.innerHTML = DAYS.map((day, idx) => {
+        const active = idx === selectedDay;
+        const count = (schedule[idx] || []).length;
+        const isToday = idx === todayIdx;
+        return `
+          <button onclick="selectDay(${idx})" class="flex flex-col items-center py-2 rounded-xl border text-xs font-semibold transition ${
+            active
+              ? 'bg-indigo-600 border-indigo-500 text-white shadow-md shadow-indigo-600/25'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+          }">
+            <span>${day}</span>
+            <span class="mt-0.5 text-[10px] ${active ? 'text-indigo-200' : isToday ? 'text-indigo-400' : 'text-slate-500'}">
+              ${count > 0 ? count + '●' : isToday ? 'Today' : '—'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderLessons() {
+      const list = document.getElementById('lessonsList');
+      const items = [...(schedule[selectedDay] || [])].sort((a, b) => a.time.localeCompare(b.time));
+      const doneCount = items.filter(i => i.done).length;
+      const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+
+      document.getElementById('selectedDayTitle').textContent = `${FULL_DAYS[selectedDay]}'s Lessons`;
+      document.getElementById('progressSummary').textContent = `${doneCount} of ${items.length} lessons completed`;
+      document.getElementById('progressPercent').textContent = `${pct}%`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      if (!items.length) {
+        list.innerHTML = `
+          <div class="bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl p-8 text-center space-y-2">
+            <div class="text-2xl">⏰</div>
+            <p class="text-sm font-medium text-slate-300">No lessons scheduled for ${FULL_DAYS[selectedDay]}</p>
+            <p class="text-xs text-slate-500">Tap "+ Add Lesson & Alarm" below to set a lesson time and alarm.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const badgeStyle = SUBJECT_COLORS[item.subject] || SUBJECT_COLORS['Revision'];
+        const alarmOn = item.alarm !== false;
+        return `
+          <div class="bg-slate-900 border ${item.done ? 'border-emerald-500/25 opacity-75' : 'border-slate-800'} rounded-2xl p-4 transition">
+            <div class="flex items-start gap-3">
+              <button onclick="toggleLesson('${item.id}')" class="mt-0.5 w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition ${
+                item.done ? 'bg-emerald-500 border-emerald-500 text-slate-950 font-bold' : 'border-slate-600 hover:border-indigo-400'
+              }">
+                ${item.done ? '✓' : ''}
+              </button>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="text-xs font-mono font-semibold text-indigo-300">${formatTime12(item.time)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-md border font-medium ${badgeStyle}">${item.subject}</span>
+                  <span class="text-[11px] text-slate-500">${item.duration} mins</span>
+                  ${item.preAlert ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">-5m alert</span>' : ''}
+                </div>
+                <h3 class="text-sm font-semibold ${item.done ? 'line-through text-slate-400' : 'text-white'}">${escapeHtml(item.title)}</h3>
+                ${item.notes ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(item.notes)}</p>` : ''}
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="toggleAlarm('${item.id}')" class="p-2 rounded-xl border text-xs transition ${
+                  alarmOn
+                    ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                    : 'bg-slate-800 border-slate-700 text-slate-500'
+                }" title="${alarmOn ? 'Alarm On (tap to mute)' : 'Alarm Off (tap to enable)'}">
+                  ${alarmOn ? '🔔' : '🔕'}
+                </button>
+                <button onclick="startFocusTimer('${item.id}')" class="p-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-semibold" title="Start Lesson Timer">▶</button>
+                <button onclick="editLesson('${item.id}')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Edit">✎</button>
+                <button onclick="deleteLesson('${item.id}')" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-400 text-xs" title="Delete">🗑</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function render() {
+      renderDayTabs();
+      renderLessons();
+    }
+
+    window.selectDay = (idx) => {
+      selectedDay = idx;
+      render();
+    };
+
+    window.toggleLesson = (id) => {
+      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveSchedule();
+      }
+    };
+
+    window.toggleAlarm = (id) => {
+      unlockAudioAndNotifications();
+      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      if (item) {
+        item.alarm = item.alarm === false ? true : false;
+        saveSchedule();
+      }
+    };
+
+    window.deleteLesson = (id) => {
+      schedule[selectedDay] = (schedule[selectedDay] || []).filter(l => l.id !== id);
+      saveSchedule();
+    };
+
+    const modal = document.getElementById('lessonModal');
+    const form = document.getElementById('lessonForm');
+
+    document.getElementById('openAddModalBtn').addEventListener('click', () => {
+      unlockAudioAndNotifications();
+      form.reset();
+      document.getElementById('lessonId').value = '';
+      document.getElementById('lessonTime').value = getDefaultNextMinuteTime();
+      document.getElementById('lessonAlarmEnabled').checked = true;
+      document.getElementById('modalTitle').textContent = `Add Lesson & Alarm (${FULL_DAYS[selectedDay]})`;
+      document.getElementById('repeatDailyWrap').style.display = 'block';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    window.editLesson = (id) => {
+      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      if (!item) return;
+      document.getElementById('lessonId').value = item.id;
+      document.getElementById('lessonTitle').value = item.title;
+      document.getElementById('lessonSubject').value = item.subject;
+      document.getElementById('lessonTime').value = item.time;
+      document.getElementById('lessonDuration').value = item.duration;
+      document.getElementById('lessonAlarmEnabled').checked = item.alarm !== false;
+      document.getElementById('lessonPreAlert').checked = Boolean(item.preAlert);
+      document.getElementById('lessonNotes').value = item.notes || '';
+      document.getElementById('modalTitle').textContent = 'Edit Lesson & Alarm';
+      document.getElementById('repeatDailyWrap').style.display = 'none';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      unlockAudioAndNotifications();
+      const id = document.getElementById('lessonId').value;
+      const data = {
+        id: id || String(Date.now()),
+        title: document.getElementById('lessonTitle').value.trim(),
+        subject: document.getElementById('lessonSubject').value,
+        time: document.getElementById('lessonTime').value,
+        duration: parseInt(document.getElementById('lessonDuration').value, 10) || 45,
+        alarm: document.getElementById('lessonAlarmEnabled').checked,
+        preAlert: document.getElementById('lessonPreAlert').checked,
+        notes: document.getElementById('lessonNotes').value.trim(),
+        done: false
+      };
+
+      if (id) {
+        const list = schedule[selectedDay] || [];
+        const idx = list.findIndex(l => l.id === id);
+        if (idx !== -1) {
+          data.done = list[idx].done;
+          list[idx] = data;
+        }
+      } else if (document.getElementById('repeatDaily').checked) {
+        for (let d = 0; d < 7; d++) {
+          schedule[d] = schedule[d] || [];
+          schedule[d].push({ ...data, id: `${Date.now()}-${d}` });
+        }
+      } else {
+        schedule[selectedDay] = schedule[selectedDay] || [];
+        schedule[selectedDay].push(data);
+      }
+
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      saveSchedule();
+    });
+
+    document.getElementById('copyWeekdaysBtn').addEventListener('click', () => {
+      const source = schedule[selectedDay] || [];
+      if (!source.length) return;
+      for (let d = 0; d < 5; d++) {
+        if (d === selectedDay) continue;
+        schedule[d] = source.map((item, idx) => ({
+          ...item,
+          id: `${Date.now()}-${d}-${idx}`,
+          done: false
+        }));
+      }
+      saveSchedule();
+    });
+
+    // Focus Timer Logic
+    let timerInterval = null;
+    let secondsLeft = 25 * 60;
+    let timerRunning = false;
+    let activeLessonId = null;
+
+    function updateTimerDisplay() {
+      const m = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+      const s = String(secondsLeft % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+    }
+
+    function runTimer() {
+      clearInterval(timerInterval);
+      timerRunning = true;
+      document.getElementById('timerToggleBtn').textContent = 'Pause';
+      timerInterval = setInterval(() => {
+        if (secondsLeft > 0) {
+          secondsLeft--;
+          updateTimerDisplay();
+        } else {
+          clearInterval(timerInterval);
+          timerRunning = false;
+          document.getElementById('timerToggleBtn').textContent = 'Start';
+          playAlarmBurst();
+        }
+      }, 1000);
+    }
+
+    window.startFocusTimer = (id, fallbackObj = null) => {
+      const item = (schedule[selectedDay] || []).find(l => l.id === id) || fallbackObj;
+      if (!item) return;
+      activeLessonId = id;
+      document.getElementById('timerLessonTitle').textContent = item.title;
+      secondsLeft = (item.duration || 25) * 60;
+      updateTimerDisplay();
+      document.getElementById('timerCard').classList.remove('hidden');
+      runTimer();
+    };
+
+    document.getElementById('timerToggleBtn').addEventListener('click', () => {
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        document.getElementById('timerToggleBtn').textContent = 'Resume';
+      } else {
+        runTimer();
+      }
+    });
+
+    document.getElementById('timerDoneBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      if (activeLessonId) {
+        const item = (schedule[selectedDay] || []).find(l => l.id === activeLessonId);
+        if (item) {
+          item.done = true;
+          saveSchedule();
+        }
+      }
+      document.getElementById('timerCard').classList.add('hidden');
+    });
+
+    document.getElementById('timerCloseBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      document.getElementById('timerCard').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        secondsLeft = parseInt(btn.dataset.mins, 10) * 60;
+        updateTimerDisplay();
+        runTimer();
+      });
+    });
+
+    // Help Modal
+    const helpModal = document.getElementById('helpModal');
+    document.getElementById('helpBtn').addEventListener('click', () => {
+      helpModal.classList.remove('hidden');
+      helpModal.classList.add('flex');
+    });
+    ['closeHelpBtn', 'closeHelpBtn2'].forEach(id => {
+      document.getElementById(id).addEventListener('click', () => {
+        helpModal.classList.add('hidden');
+        helpModal.classList.remove('flex');
+      });
+    });
+
+    document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US', {
+      weekday: 'long', month: 'short', day: 'numeric'
+    });
+
+    updateStreak();
+    render();
+    tickClockAndAlarms();
+  </script>
+</body>
+</html>
