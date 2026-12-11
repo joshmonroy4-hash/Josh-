@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>StudyPlan Alarm — Daily Lesson Scheduler</title>
+  <title>StudyPlan Alarm — Date & Weekly Lesson Scheduler</title>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -35,6 +35,10 @@
       80% { transform: scale(1.08) rotate(8deg); }
     }
     .animate-ring { animation: ringPulse 0.9s infinite ease-in-out; }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-28 selection:bg-indigo-500 selection:text-white">
@@ -46,7 +50,7 @@
         <img src="./icon-192.png" alt="StudyPlan" class="w-9 h-9 rounded-xl shadow-md shadow-indigo-500/20" />
         <div>
           <h1 class="text-base font-bold tracking-tight text-white leading-tight">StudyPlan Alarm</h1>
-          <p class="text-[11px] text-slate-400" id="headerDate">Daily Lesson Schedule</p>
+          <p class="text-[11px] text-slate-400" id="headerDate">Multi-Week Date Planner</p>
         </div>
       </div>
 
@@ -60,13 +64,35 @@
         <button id="installBtn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition">
           <span>📲</span><span>Install</span>
         </button>
-        <button id="helpBtn" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium transition" title="Chrome Install Guide">
+        <button id="helpBtn" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium transition" title="Guide">
           ?
         </button>
       </div>
     </div>
 
-    <!-- Day Selector Pills -->
+    <!-- Week & Date Navigation Bar -->
+    <div class="max-w-3xl mx-auto px-4 pb-2 flex items-center justify-between gap-2">
+      <button id="prevWeekBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition" title="Previous Week">
+        ◀ Prev
+      </button>
+
+      <div class="flex items-center gap-2">
+        <span id="weekRangeLabel" class="text-xs font-bold text-indigo-300">Dec 7 – Dec 13, 2026</span>
+        <button id="todayJumpBtn" class="px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold transition">
+          Today
+        </button>
+        <label class="relative inline-flex items-center justify-center p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs cursor-pointer" title="Jump to any date">
+          <span>📅</span>
+          <input id="quickDateJump" type="date" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+        </label>
+      </div>
+
+      <button id="nextWeekBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition" title="Next Week">
+        Next ▶
+      </button>
+    </div>
+
+    <!-- Day + Exact Date Selector Pills -->
     <div class="max-w-3xl mx-auto px-4 pb-3">
       <div id="dayTabs" class="grid grid-cols-7 gap-1.5"></div>
     </div>
@@ -107,16 +133,19 @@
       </div>
     </section>
 
-    <!-- Daily Progress Card -->
+    <!-- Selected Date Progress Card -->
     <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-sm">
-      <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center justify-between mb-2 gap-2">
         <div>
-          <h2 id="selectedDayTitle" class="text-sm font-semibold text-white">Monday's Lessons</h2>
-          <p id="progressSummary" class="text-xs text-slate-400">0 of 0 lessons completed</p>
+          <div class="flex items-center gap-2">
+            <h2 id="selectedDayTitle" class="text-sm font-semibold text-white">Friday, Dec 11</h2>
+            <span id="selectedDayBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold">Today</span>
+          </div>
+          <p id="progressSummary" class="text-xs text-slate-400 mt-0.5">0 of 0 lessons completed</p>
         </div>
         <div class="flex items-center gap-2">
-          <button id="copyWeekdaysBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition" title="Copy today's lessons to Mon–Fri">
-            Copy Mon–Fri
+          <button id="copyWeekdaysBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition" title="Copy this date's lessons to Mon–Fri of this week">
+            Copy to Week
           </button>
           <span id="progressPercent" class="text-sm font-bold text-indigo-400">0%</span>
         </div>
@@ -155,7 +184,7 @@
   <!-- Floating Add Lesson Button -->
   <button id="openAddModalBtn" class="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold text-sm shadow-xl shadow-indigo-600/30 transition">
     <span class="text-lg leading-none">+</span>
-    <span>Add Lesson & Alarm</span>
+    <span>Add Lesson & Date</span>
   </button>
 
   <!-- FULL-SCREEN RINGING ALARM MODAL -->
@@ -190,17 +219,30 @@
 
   <!-- Add / Edit Lesson Modal -->
   <div id="lessonModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 id="modalTitle" class="text-base font-bold text-white">Schedule Daily Lesson</h3>
+        <h3 id="modalTitle" class="text-base font-bold text-white">Schedule Lesson by Date</h3>
         <button id="closeModalBtn" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">✕</button>
       </div>
 
       <form id="lessonForm" class="space-y-3.5">
         <input type="hidden" id="lessonId" />
+        <input type="hidden" id="originalDateStr" />
+
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Lesson / Topic Title</label>
           <input id="lessonTitle" type="text" required placeholder="e.g., Calculus Limits & Continuity" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Lesson Date</label>
+            <input id="lessonDate" type="date" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Alarm Time</label>
+            <input id="lessonTime" type="time" value="09:00" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -218,32 +260,30 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Lesson Alarm Time</label>
-            <input id="lessonTime" type="time" value="09:00" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Duration (mins)</label>
             <input id="lessonDuration" type="number" min="5" max="300" step="5" value="45" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
-          <div class="flex flex-col justify-center gap-1.5 pt-2">
-            <label class="flex items-center gap-2 cursor-pointer text-xs text-amber-300 font-medium">
-              <input id="lessonAlarmEnabled" type="checkbox" checked class="w-4 h-4 rounded accent-amber-500" />
-              <span>🔔 Ring alarm at start</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
-              <input id="lessonPreAlert" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
-              <span>5-min early heads-up</span>
-            </label>
-          </div>
         </div>
 
-        <div id="repeatDailyWrap">
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-amber-300 font-medium">
+            <input id="lessonAlarmEnabled" type="checkbox" checked class="w-4 h-4 rounded accent-amber-500" />
+            <span>🔔 Ring alarm at start</span>
+          </label>
           <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
-            <input id="repeatDaily" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
-            <span>Repeat this lesson across all 7 days</span>
+            <input id="lessonPreAlert" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+            <span>5-min early heads-up</span>
+          </label>
+        </div>
+
+        <div id="repeatOptionsWrap" class="space-y-1.5 pt-1 border-t border-slate-800/80">
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+            <input id="repeat7Days" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
+            <span>Add to all 7 days of that week</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-indigo-300">
+            <input id="repeatNextWeeks" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
+            <span>Also repeat on this weekday for the next 4 weeks</span>
           </label>
         </div>
 
@@ -259,19 +299,18 @@
     </div>
   </div>
 
-  <!-- Install Guide Modal -->
+  <!-- Guide Modal -->
   <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
     <div class="bg-slate-900 border border-slate-800 max-w-md w-full rounded-2xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Install StudyPlan Alarm in Chrome</h3>
+        <h3 class="text-base font-bold text-white">Plan Ahead by Date & Week</h3>
         <button id="closeHelpBtn" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">✕</button>
       </div>
-      <ol class="space-y-2.5 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
-        <li>Open your GitHub Pages URL in <strong>Google Chrome</strong> on your phone.</li>
-        <li>Tap the <strong>three-dot menu (⋮)</strong> in the top-right corner of Chrome.</li>
-        <li>Tap <strong>Add to Home screen</strong> and choose <strong>Install</strong>.</li>
-        <li>Open <strong>StudyPlan</strong> from your home screen and tap <strong>Enable Alarm Sound</strong> so your lesson alarms ring on time.</li>
-      </ol>
+      <ul class="space-y-2 text-xs text-slate-300 list-disc list-inside leading-relaxed">
+        <li>Use <strong>◀ Prev</strong> and <strong>Next ▶</strong> (or the <strong>📅</strong> calendar button) to jump into next week or any future date.</li>
+        <li>Tap <strong>+ Add Lesson & Date</strong> to schedule a lesson on any specific date, or repeat it across the next 4 weeks.</li>
+        <li>Your alarms automatically ring when that exact date and time arrive.</li>
+      </ul>
       <button id="closeHelpBtn2" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Got it</button>
     </div>
   </div>
@@ -299,8 +338,8 @@
       installBtn.classList.add('hidden');
     });
 
-    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const FULL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const SUBJECT_COLORS = {
       'Mathematics': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
       'Physics': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
@@ -312,13 +351,36 @@
       'Revision': 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30'
     };
 
-    const STORAGE_KEY = 'studyplan_alarm_pwa_v2';
+    const STORAGE_KEY_V3 = 'studyplan_dates_v3';
+    const STORAGE_KEY_V2 = 'studyplan_alarm_pwa_v2';
     const STREAK_KEY = 'studyplan_alarm_streak_v2';
     const RINGTONE_KEY = 'studyplan_alarm_tone_v2';
 
-    function getTodayDayIndex() {
-      const d = new Date().getDay();
-      return d === 0 ? 6 : d - 1;
+    // Local YYYY-MM-DD helpers (timezone-safe)
+    function toDateStr(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateStr(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(dateObj, days) {
+      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function getMondayOfWeek(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
     }
 
     function getDefaultNextMinuteTime() {
@@ -326,36 +388,40 @@
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
-    let selectedDay = getTodayDayIndex();
-    let schedule = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (!schedule) {
-      const todayIdx = getTodayDayIndex();
-      schedule = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
-      schedule[todayIdx] = [
-        {
-          id: 'sample-1',
-          title: 'Current Time Study Session',
-          subject: 'Mathematics',
-          time: getDefaultNextMinuteTime(),
-          duration: 45,
-          notes: 'Auto-scheduled 2 minutes from now — tap Test Alarm or wait to hear it ring!',
-          alarm: true,
-          preAlert: false,
-          done: false
-        },
-        {
-          id: 'sample-2',
-          title: 'Evening Physics Revision',
-          subject: 'Physics',
-          time: '20:00',
-          duration: 50,
-          notes: 'Review key formulas & solved problems',
-          alarm: true,
-          preAlert: true,
-          done: false
+    // Load or migrate v2 -> v3 date-keyed storage
+    let scheduleByDate = JSON.parse(localStorage.getItem(STORAGE_KEY_V3) || 'null');
+    if (!scheduleByDate) {
+      scheduleByDate = {};
+      const legacyV2 = JSON.parse(localStorage.getItem(STORAGE_KEY_V2) || 'null');
+      const thisMonday = getMondayOfWeek(new Date());
+      if (legacyV2 && typeof legacyV2 === 'object') {
+        for (let i = 0; i < 7; i++) {
+          const dStr = toDateStr(addDays(thisMonday, i));
+          if (Array.isArray(legacyV2[i]) && legacyV2[i].length) {
+            scheduleByDate[dStr] = legacyV2[i];
+          }
         }
-      ];
+      } else {
+        const todayStr = toDateStr(new Date());
+        scheduleByDate[todayStr] = [
+          {
+            id: 'sample-1',
+            title: 'Current Time Study Session',
+            subject: 'Mathematics',
+            time: getDefaultNextMinuteTime(),
+            duration: 45,
+            notes: 'Scheduled for today — tap "+ Add Lesson & Date" to plan next week!',
+            alarm: true,
+            preAlert: false,
+            done: false
+          }
+        ];
+      }
+      localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(scheduleByDate));
     }
+
+    let selectedDateStr = toDateStr(new Date());
+    let currentWeekMonday = getMondayOfWeek(new Date());
 
     const ringtoneSelect = document.getElementById('ringtoneSelect');
     ringtoneSelect.value = localStorage.getItem(RINGTONE_KEY) || 'chime';
@@ -368,17 +434,12 @@
     let alarmRingInterval = null;
     let currentlyRingingLesson = null;
     const triggeredKeys = new Set();
-    let snoozedAlarms = []; // { timeHHMM, lesson, dayIdx }
+    let snoozedAlarms = [];
 
     function unlockAudioAndNotifications() {
       try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-        // Play silent tiny buffer to unlock iOS/Android Chrome audio
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         gain.gain.value = 0.001;
@@ -414,7 +475,7 @@
           ? [880, 880, 880, 1174.66]
           : tone === 'zen'
           ? [523.25, 659.25, 783.99]
-          : [587.33, 739.99, 880, 1174.66]; // D major uplifting chime
+          : [587.33, 739.99, 880, 1174.66];
 
         notes.forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
@@ -514,21 +575,19 @@
 
     document.getElementById('alarmDismissBtn').addEventListener('click', stopAlarmModal);
 
-    // Real-time 1-second ticker for clock, countdown & alarm checks
+    // Real-time 1-second ticker checking TODAY's exact date lessons
     function tickClockAndAlarms() {
       const now = new Date();
       document.getElementById('liveClock').textContent = now.toLocaleTimeString('en-US', {
         hour: '2-digit', minute: '2-digit', second: '2-digit'
       });
 
-      const todayIdx = getTodayDayIndex();
-      const todayKey = now.toISOString().slice(0, 10);
+      const todayKey = toDateStr(now);
       const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
-      const todaysLessons = (schedule[todayIdx] || []).filter(l => l.alarm !== false && !l.done);
+      const todaysLessons = (scheduleByDate[todayKey] || []).filter(l => l.alarm !== false && !l.done);
 
-      // Check exact start alarms and 5-min pre-alerts
       for (const lesson of todaysLessons) {
         const startKey = `${todayKey}-${lesson.id}-start-${lesson.time}`;
         if (lesson.time === nowHHMM && now.getSeconds() <= 2 && !triggeredKeys.has(startKey)) {
@@ -550,7 +609,6 @@
         }
       }
 
-      // Check snoozed alarms
       snoozedAlarms = snoozedAlarms.filter(item => {
         if (item.timeHHMM === nowHHMM && now.getSeconds() <= 2) {
           triggerAlarmModal(item.lesson, false);
@@ -559,7 +617,6 @@
         return true;
       });
 
-      // Find next upcoming lesson today
       let nextLesson = null;
       let minDiff = Infinity;
       for (const lesson of todaysLessons) {
@@ -582,26 +639,26 @@
         nextCountEl.textContent = `Starts in ${hrs > 0 ? hrs + 'h ' : ''}${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
       } else {
         nextNameEl.textContent = 'No upcoming alarm today';
-        nextCountEl.textContent = 'Tap "+ Add Lesson & Alarm" to set one';
+        nextCountEl.textContent = 'Use Next ▶ or 📅 to plan upcoming weeks';
       }
     }
 
     setInterval(tickClockAndAlarms, 1000);
 
     function saveSchedule() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+      localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(scheduleByDate));
       updateStreak();
       render();
       tickClockAndAlarms();
     }
 
     function updateStreak() {
-      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayKey = toDateStr(new Date());
       const streakData = JSON.parse(localStorage.getItem(STREAK_KEY) || '{"count":0,"lastDate":""}');
-      const anyDoneToday = (schedule[getTodayDayIndex()] || []).some(l => l.done);
+      const anyDoneToday = (scheduleByDate[todayKey] || []).some(l => l.done);
       if (anyDoneToday && streakData.lastDate !== todayKey) {
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        streakData.count = streakData.lastDate === yesterday ? streakData.count + 1 : 1;
+        const yesterdayKey = toDateStr(addDays(new Date(), -1));
+        streakData.count = streakData.lastDate === yesterdayKey ? streakData.count + 1 : 1;
         streakData.lastDate = todayKey;
         localStorage.setItem(STREAK_KEY, JSON.stringify(streakData));
       }
@@ -616,22 +673,42 @@
       return `${h}:${m} ${ampm}`;
     }
 
-    function renderDayTabs() {
+    function formatReadableDate(dateStr) {
+      const d = parseDateStr(dateStr);
+      return d.toLocaleDateString('en-US', {
+        weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
+      });
+    }
+
+    function renderWeekHeaderAndTabs() {
+      const sunday = addDays(currentWeekMonday, 6);
+      const startLabel = `${MONTHS_SHORT[currentWeekMonday.getMonth()]} ${currentWeekMonday.getDate()}`;
+      const endLabel = `${MONTHS_SHORT[sunday.getMonth()]} ${sunday.getDate()}, ${sunday.getFullYear()}`;
+      document.getElementById('weekRangeLabel').textContent = `${startLabel} – ${endLabel}`;
+      document.getElementById('quickDateJump').value = selectedDateStr;
+
+      const todayStr = toDateStr(new Date());
       const container = document.getElementById('dayTabs');
-      const todayIdx = getTodayDayIndex();
-      container.innerHTML = DAYS.map((day, idx) => {
-        const active = idx === selectedDay;
-        const count = (schedule[idx] || []).length;
-        const isToday = idx === todayIdx;
+      container.innerHTML = DAYS_SHORT.map((dayName, idx) => {
+        const dateObj = addDays(currentWeekMonday, idx);
+        const dStr = toDateStr(dateObj);
+        const active = dStr === selectedDateStr;
+        const isToday = dStr === todayStr;
+        const count = (scheduleByDate[dStr] || []).length;
+        const dateNum = `${dateObj.getDate()} ${MONTHS_SHORT[dateObj.getMonth()]}`;
+
         return `
-          <button onclick="selectDay(${idx})" class="flex flex-col items-center py-2 rounded-xl border text-xs font-semibold transition ${
+          <button onclick="selectDate('${dStr}')" class="flex flex-col items-center py-2 px-0.5 rounded-xl border transition ${
             active
               ? 'bg-indigo-600 border-indigo-500 text-white shadow-md shadow-indigo-600/25'
+              : isToday
+              ? 'bg-slate-900 border-indigo-500/50 text-indigo-200 hover:bg-slate-800'
               : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
           }">
-            <span>${day}</span>
-            <span class="mt-0.5 text-[10px] ${active ? 'text-indigo-200' : isToday ? 'text-indigo-400' : 'text-slate-500'}">
-              ${count > 0 ? count + '●' : isToday ? 'Today' : '—'}
+            <span class="text-[11px] font-bold">${dayName}</span>
+            <span class="text-[10px] font-medium mt-0.5 ${active ? 'text-indigo-100' : 'text-slate-300'}">${dateNum}</span>
+            <span class="mt-0.5 text-[9px] leading-none ${active ? 'text-amber-200' : count > 0 ? 'text-emerald-400' : 'text-slate-600'}">
+              ${count > 0 ? '●'.repeat(Math.min(count, 4)) : '·'}
             </span>
           </button>
         `;
@@ -640,11 +717,29 @@
 
     function renderLessons() {
       const list = document.getElementById('lessonsList');
-      const items = [...(schedule[selectedDay] || [])].sort((a, b) => a.time.localeCompare(b.time));
+      const items = [...(scheduleByDate[selectedDateStr] || [])].sort((a, b) => a.time.localeCompare(b.time));
       const doneCount = items.filter(i => i.done).length;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
 
-      document.getElementById('selectedDayTitle').textContent = `${FULL_DAYS[selectedDay]}'s Lessons`;
+      const todayStr = toDateStr(new Date());
+      const tomorrowStr = toDateStr(addDays(new Date(), 1));
+      const badgeEl = document.getElementById('selectedDayBadge');
+
+      document.getElementById('selectedDayTitle').textContent = formatReadableDate(selectedDateStr);
+      if (selectedDateStr === todayStr) {
+        badgeEl.textContent = 'Today';
+        badgeEl.classList.remove('hidden');
+      } else if (selectedDateStr === tomorrowStr) {
+        badgeEl.textContent = 'Tomorrow';
+        badgeEl.classList.remove('hidden');
+      } else if (selectedDateStr > todayStr) {
+        badgeEl.textContent = 'Upcoming';
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.textContent = 'Past';
+        badgeEl.classList.remove('hidden');
+      }
+
       document.getElementById('progressSummary').textContent = `${doneCount} of ${items.length} lessons completed`;
       document.getElementById('progressPercent').textContent = `${pct}%`;
       document.getElementById('progressBar').style.width = `${pct}%`;
@@ -652,9 +747,9 @@
       if (!items.length) {
         list.innerHTML = `
           <div class="bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl p-8 text-center space-y-2">
-            <div class="text-2xl">⏰</div>
-            <p class="text-sm font-medium text-slate-300">No lessons scheduled for ${FULL_DAYS[selectedDay]}</p>
-            <p class="text-xs text-slate-500">Tap "+ Add Lesson & Alarm" below to set a lesson time and alarm.</p>
+            <div class="text-2xl">📅</div>
+            <p class="text-sm font-medium text-slate-300">No lessons scheduled for ${formatReadableDate(selectedDateStr)}</p>
+            <p class="text-xs text-slate-500">Tap "+ Add Lesson & Date" below to plan this date or future weeks.</p>
           </div>
         `;
         return;
@@ -706,17 +801,42 @@
     }
 
     function render() {
-      renderDayTabs();
+      renderWeekHeaderAndTabs();
       renderLessons();
     }
 
-    window.selectDay = (idx) => {
-      selectedDay = idx;
+    window.selectDate = (dateStr) => {
+      selectedDateStr = dateStr;
+      currentWeekMonday = getMondayOfWeek(parseDateStr(dateStr));
       render();
     };
 
+    document.getElementById('prevWeekBtn').addEventListener('click', () => {
+      currentWeekMonday = addDays(currentWeekMonday, -7);
+      selectedDateStr = toDateStr(addDays(parseDateStr(selectedDateStr), -7));
+      render();
+    });
+
+    document.getElementById('nextWeekBtn').addEventListener('click', () => {
+      currentWeekMonday = addDays(currentWeekMonday, 7);
+      selectedDateStr = toDateStr(addDays(parseDateStr(selectedDateStr), 7));
+      render();
+    });
+
+    document.getElementById('todayJumpBtn').addEventListener('click', () => {
+      const today = new Date();
+      selectedDateStr = toDateStr(today);
+      currentWeekMonday = getMondayOfWeek(today);
+      render();
+    });
+
+    document.getElementById('quickDateJump').addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      selectDate(e.target.value);
+    });
+
     window.toggleLesson = (id) => {
-      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      const item = (scheduleByDate[selectedDateStr] || []).find(l => l.id === id);
       if (item) {
         item.done = !item.done;
         saveSchedule();
@@ -725,7 +845,7 @@
 
     window.toggleAlarm = (id) => {
       unlockAudioAndNotifications();
-      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      const item = (scheduleByDate[selectedDateStr] || []).find(l => l.id === id);
       if (item) {
         item.alarm = item.alarm === false ? true : false;
         saveSchedule();
@@ -733,7 +853,7 @@
     };
 
     window.deleteLesson = (id) => {
-      schedule[selectedDay] = (schedule[selectedDay] || []).filter(l => l.id !== id);
+      scheduleByDate[selectedDateStr] = (scheduleByDate[selectedDateStr] || []).filter(l => l.id !== id);
       saveSchedule();
     };
 
@@ -744,10 +864,12 @@
       unlockAudioAndNotifications();
       form.reset();
       document.getElementById('lessonId').value = '';
+      document.getElementById('originalDateStr').value = '';
+      document.getElementById('lessonDate').value = selectedDateStr;
       document.getElementById('lessonTime').value = getDefaultNextMinuteTime();
       document.getElementById('lessonAlarmEnabled').checked = true;
-      document.getElementById('modalTitle').textContent = `Add Lesson & Alarm (${FULL_DAYS[selectedDay]})`;
-      document.getElementById('repeatDailyWrap').style.display = 'block';
+      document.getElementById('modalTitle').textContent = 'Schedule Lesson & Date';
+      document.getElementById('repeatOptionsWrap').style.display = 'block';
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     });
@@ -758,18 +880,20 @@
     });
 
     window.editLesson = (id) => {
-      const item = (schedule[selectedDay] || []).find(l => l.id === id);
+      const item = (scheduleByDate[selectedDateStr] || []).find(l => l.id === id);
       if (!item) return;
       document.getElementById('lessonId').value = item.id;
+      document.getElementById('originalDateStr').value = selectedDateStr;
       document.getElementById('lessonTitle').value = item.title;
+      document.getElementById('lessonDate').value = selectedDateStr;
       document.getElementById('lessonSubject').value = item.subject;
       document.getElementById('lessonTime').value = item.time;
       document.getElementById('lessonDuration').value = item.duration;
       document.getElementById('lessonAlarmEnabled').checked = item.alarm !== false;
       document.getElementById('lessonPreAlert').checked = Boolean(item.preAlert);
       document.getElementById('lessonNotes').value = item.notes || '';
-      document.getElementById('modalTitle').textContent = 'Edit Lesson & Alarm';
-      document.getElementById('repeatDailyWrap').style.display = 'none';
+      document.getElementById('modalTitle').textContent = 'Edit Lesson & Date';
+      document.getElementById('repeatOptionsWrap').style.display = 'none';
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     };
@@ -778,7 +902,10 @@
       e.preventDefault();
       unlockAudioAndNotifications();
       const id = document.getElementById('lessonId').value;
-      const data = {
+      const origDate = document.getElementById('originalDateStr').value;
+      const chosenDate = document.getElementById('lessonDate').value || selectedDateStr;
+
+      const baseData = {
         id: id || String(Date.now()),
         title: document.getElementById('lessonTitle').value.trim(),
         subject: document.getElementById('lessonSubject').value,
@@ -791,33 +918,59 @@
       };
 
       if (id) {
-        const list = schedule[selectedDay] || [];
-        const idx = list.findIndex(l => l.id === id);
-        if (idx !== -1) {
-          data.done = list[idx].done;
-          list[idx] = data;
-        }
-      } else if (document.getElementById('repeatDaily').checked) {
-        for (let d = 0; d < 7; d++) {
-          schedule[d] = schedule[d] || [];
-          schedule[d].push({ ...data, id: `${Date.now()}-${d}` });
+        const oldList = scheduleByDate[origDate] || [];
+        const existing = oldList.find(l => l.id === id);
+        if (existing) baseData.done = existing.done;
+
+        if (origDate === chosenDate) {
+          const idx = oldList.findIndex(l => l.id === id);
+          if (idx !== -1) oldList[idx] = baseData;
+        } else {
+          scheduleByDate[origDate] = oldList.filter(l => l.id !== id);
+          scheduleByDate[chosenDate] = scheduleByDate[chosenDate] || [];
+          scheduleByDate[chosenDate].push(baseData);
         }
       } else {
-        schedule[selectedDay] = schedule[selectedDay] || [];
-        schedule[selectedDay].push(data);
+        const rep7 = document.getElementById('repeat7Days').checked;
+        const rep4Weeks = document.getElementById('repeatNextWeeks').checked;
+        const chosenDateObj = parseDateStr(chosenDate);
+
+        if (rep7) {
+          const mon = getMondayOfWeek(chosenDateObj);
+          const weeksCount = rep4Weeks ? 4 : 1;
+          for (let w = 0; w < weeksCount; w++) {
+            for (let d = 0; d < 7; d++) {
+              const targetStr = toDateStr(addDays(mon, w * 7 + d));
+              scheduleByDate[targetStr] = scheduleByDate[targetStr] || [];
+              scheduleByDate[targetStr].push({ ...baseData, id: `${Date.now()}-${w}-${d}` });
+            }
+          }
+        } else if (rep4Weeks) {
+          for (let w = 0; w < 4; w++) {
+            const targetStr = toDateStr(addDays(chosenDateObj, w * 7));
+            scheduleByDate[targetStr] = scheduleByDate[targetStr] || [];
+            scheduleByDate[targetStr].push({ ...baseData, id: `${Date.now()}-w${w}` });
+          }
+        } else {
+          scheduleByDate[chosenDate] = scheduleByDate[chosenDate] || [];
+          scheduleByDate[chosenDate].push(baseData);
+        }
       }
 
+      selectedDateStr = chosenDate;
+      currentWeekMonday = getMondayOfWeek(parseDateStr(chosenDate));
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       saveSchedule();
     });
 
     document.getElementById('copyWeekdaysBtn').addEventListener('click', () => {
-      const source = schedule[selectedDay] || [];
+      const source = scheduleByDate[selectedDateStr] || [];
       if (!source.length) return;
       for (let d = 0; d < 5; d++) {
-        if (d === selectedDay) continue;
-        schedule[d] = source.map((item, idx) => ({
+        const targetStr = toDateStr(addDays(currentWeekMonday, d));
+        if (targetStr === selectedDateStr) continue;
+        scheduleByDate[targetStr] = source.map((item, idx) => ({
           ...item,
           id: `${Date.now()}-${d}-${idx}`,
           done: false
@@ -856,7 +1009,7 @@
     }
 
     window.startFocusTimer = (id, fallbackObj = null) => {
-      const item = (schedule[selectedDay] || []).find(l => l.id === id) || fallbackObj;
+      const item = (scheduleByDate[selectedDateStr] || []).find(l => l.id === id) || fallbackObj;
       if (!item) return;
       activeLessonId = id;
       document.getElementById('timerLessonTitle').textContent = item.title;
@@ -880,7 +1033,7 @@
       clearInterval(timerInterval);
       timerRunning = false;
       if (activeLessonId) {
-        const item = (schedule[selectedDay] || []).find(l => l.id === activeLessonId);
+        const item = (scheduleByDate[selectedDateStr] || []).find(l => l.id === activeLessonId);
         if (item) {
           item.done = true;
           saveSchedule();
@@ -917,7 +1070,7 @@
     });
 
     document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US', {
-      weekday: 'long', month: 'short', day: 'numeric'
+      weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
     });
 
     updateStreak();
